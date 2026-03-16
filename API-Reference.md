@@ -281,15 +281,85 @@ Update settings. Body is a flat object of key-value pairs:
 
 List all tax/deduction items, ordered by `sort_order`.
 
-### `PUT /api/tax-config` _(admin only)_
+### `PUT /api/tax-config/:id` _(admin only)_
 
-Replace all tax config items. Body is an array:
+Update a single tax config item by ID.
+
+**Body:** `label`, `rate` (0–1 decimal), `flat_amount`, `enabled`.
+
+### `POST /api/tax-config` _(admin only)_
+
+Add a new tax/deduction item.
+
+**Body:** `key` (unique slug), `label`, `rate` (0–1), `flat_amount`.
+
+### `DELETE /api/tax-config/:id` _(admin only)_
+
+Remove a tax/deduction item.
+
+---
+
+## Tax Profile Presets
+
+Preset rate bundles based on 2026 IRS brackets and national-average state rates. Designed for quick setup — **not** a substitute for tax advice.
+
+### `GET /api/tax-profiles`
+
+List all presets and current tax metadata.
+
+**Response:**
 ```json
-[
-  {"key": "federal", "label": "Federal Income Tax", "rate": 0.22, "flat_amount": 0, "enabled": true, "sort_order": 0},
-  {"key": "state", "label": "State Income Tax", "rate": 0.05, "flat_amount": 0, "enabled": true, "sort_order": 1}
-]
+{
+  "profiles": [
+    {
+      "id": "single_50k",
+      "filing_status": "Single",
+      "income_range": "~$42k–$60k/yr",
+      "label": "Single, ~$50k/yr – no dependents",
+      "approx_annual_income": 50000,
+      "description": "...",
+      "rates": {
+        "federal": 0.08,
+        "state": 0.05,
+        "social_security": 0.062,
+        "medicare": 0.0145
+      }
+    }
+  ],
+  "meta": {
+    "tax_year": 2026,
+    "last_updated": "2026-03-16T06:23:13.567Z",
+    "next_auto_refresh": "2026-07-01T05:00:00.000Z",
+    "refresh_policy": "Automatically refreshes baseline rates every 6 months (Jan 1 / Jul 1).",
+    "note": "State rates shown are approximate national averages. Adjust to your state."
+  }
+}
 ```
+
+Filing statuses available: `Single`, `Head of Household`, `Married Filing Jointly`.
+
+### `POST /api/tax-profiles/apply/:profileId` _(admin only)_
+
+Apply a preset to `tax_config`, overwriting Federal, State, Social Security, and Medicare rates.
+
+**Response:** `{ "success": true, "profile": "single_50k", "applied": { "federal": "updated", ... } }`
+
+### `POST /api/tax-profiles/refresh` _(admin only)_
+
+Force an immediate baseline rate refresh, bypassing the normal six-month schedule. Updates `tax_config` with rates from the current-year baseline table and resets the `next_auto_refresh` timestamp.
+
+**Response:**
+```json
+{
+  "success": true,
+  "refreshed": true,
+  "year": 2026,
+  "next_at": "2026-07-01T05:00:00.000Z",
+  "meta": { ... }
+}
+```
+
+> The auto-refresh can be disabled by an admin setting the `tax_auto_refresh_enabled` meta key to `0` in the database.
 
 ---
 

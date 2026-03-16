@@ -128,15 +128,50 @@ The pay week start day is also configurable (default: Monday).
 
 Configure tax rates in **Settings → Tax & Deduction Rates**. Default items:
 
-- **Federal Income Tax** — 22%
-- **State Income Tax** — 5%
-- **Social Security** — 6.2%
-- **Medicare** — 1.45%
-- **Tip Tax (Self-Employment)** — 15.3%
+| Key | Label | Default Rate |
+|---|---|---|
+| `federal` | Federal Income Tax | 22% |
+| `state` | State Income Tax | 5% (national avg) |
+| `social_security` | Social Security | 6.2% |
+| `medicare` | Medicare | 1.45% |
+| `tip_tax` | Tip Tax (Self-Employment) | 15.3% |
 
-You can adjust rates, add custom deductions with flat amounts, enable/disable individual items, and reorder them. These rates are used by the Paycheck Estimate card on the Dashboard.
+You can adjust rates, add custom deductions with flat per-period amounts, enable/disable individual items, and delete items you don't need. These rates drive the Paycheck Estimate card on the Dashboard.
 
 > **Note:** These are rough estimates for budgeting purposes, not tax advice.
+
+---
+
+## Tax Profile Presets
+
+Presets are pre-calculated effective tax rate bundles based on **2026 IRS brackets** and national-average state rates. They are designed for fast setup without needing to manually calculate rates.
+
+Find them in **Settings → Tax Profile Presets**.
+
+### Applying a preset
+
+1. Choose a **Filing Status** (Single, Head of Household, Married Filing Jointly).
+2. Choose your **Income Range** from the dropdown.
+3. Preview the rates shown below the dropdown.
+4. Click **Apply Preset** — this overwrites your Federal, State, Social Security, and Medicare rates in Tax & Deduction Rates. Your Tip Tax and any custom deductions are not changed.
+
+### Automatic baseline refresh
+
+The app automatically refreshes the baseline `tax_config` rates twice a year — on **January 1** and **July 1** — based on an internal year-indexed rate table. This keeps the defaults current without manual intervention.
+
+The last refresh time, next scheduled refresh, and active tax year are visible in the meta line below the preset selector.
+
+### Force refresh (admin)
+
+To apply the latest baseline rates immediately:
+
+1. Go to **Settings → Tax Profile Presets**.
+2. Click **Refresh Baseline Now**.
+3. Confirm the prompt — this overwrites Federal, State, Social Security, Medicare, and Tip Tax rates.
+
+The status line below the button shows the exact time the refresh ran and when the next automatic refresh is due.
+
+> To disable automatic refreshes, set the `tax_auto_refresh_enabled` key to `0` in the `meta` database table.
 
 ---
 

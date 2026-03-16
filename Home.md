@@ -11,6 +11,7 @@
 - **Shift history** with date/user filtering, dual tip columns (Tips/Hr + Total Tips), inline edit, and soft-delete with undo
 - **Overtime tracking** with configurable per-job thresholds
 - **Tax estimation** for YTD wage and tip tax liability
+- **Tax profile presets** — one-click setup with 2026 IRS-bracket effective rates by filing status and income range, with automatic six-month baseline refresh
 - **Goals & budgeting** with weekly/monthly income targets
 - **PDF & CSV export/import** for data portability
 - **PWA support** — installable on mobile with offline shell caching
