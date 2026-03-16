@@ -59,6 +59,21 @@ Displays estimated YTD tax liability broken down by:
 - Tip tax (default 15.3% — self-employment estimate)
 - Combined total
 
+### Paycheck Estimate Card
+
+Shows your estimated paycheck for the current pay period (weekly, biweekly, semimonthly, or monthly — configurable in Settings).
+
+- **Paycheck Gross** — wages + paycheck tips (excludes cash tips you already received nightly)
+- **Est. Taxes** — all tax deductions applied to total earnings including cash tips, since they are reported income
+- **Est. Net Paycheck** — paycheck gross minus taxes. May be lower than expected when you have cash tips, because tip taxes are withheld from the paycheck
+- **💵 Cash Tips (already received)** — shown when you have cash-tip jobs; this is money you took home nightly
+- **Total Earnings** — net paycheck + cash tips = your actual take-home for the period
+- **Projected** — extrapolation to end of period based on your current earning pace
+
+Expand the **Tax Breakdown** section to see itemized deductions (federal, state, Social Security, Medicare, tip tax, custom).
+
+> Configure pay period type and tax rates in **Settings → Pay Period** and **Settings → Tax & Deduction Rates**. Configure whether tips are cash or paycheck in **Settings → Jobs** (per-job setting).
+
 ### Goal Progress
 
 If you have active goals set (weekly and/or monthly), a progress bar shows how far you are toward each target in the current period.

@@ -158,7 +158,7 @@ Restore a soft-deleted shift (clears `deleted_at`).
 
 ### `GET /api/jobs`
 
-List all jobs, ordered by name ascending.
+List all jobs, ordered by name ascending. Includes `tip_payment` field.
 
 ### `POST /api/jobs`
 
@@ -169,11 +169,19 @@ List all jobs, ordered by name ascending.
   "default_rate": 15.00,
   "color": "#3ecf8e",
   "overtime_threshold": 40,
-  "overtime_multiplier": 1.5
+  "overtime_multiplier": 1.5,
+  "tip_payment": "cash"
 }
 ```
 
-All fields except `name` are optional with defaults.
+- `name` — 1–100 chars (required)
+- `default_rate` — non-negative number (default `0`)
+- `color` — hex color (default `#f5a623`)
+- `overtime_threshold` — weekly hours before OT (default `40`)
+- `overtime_multiplier` — OT pay multiplier (default `1.5`)
+- `tip_payment` — `"cash"` or `"paycheck"` (default `"cash"`)
+  - `"cash"` — tips received nightly in cash; excluded from paycheck gross but still taxed
+  - `"paycheck"` — tips included in the paycheck
 
 ### `PUT /api/jobs/:id`
 
@@ -242,6 +250,100 @@ Update a goal. Same body as POST.
 ### `DELETE /api/goals/:id`
 
 Permanently delete a goal.
+
+---
+
+## Settings
+
+### `GET /api/settings`
+
+Returns all settings from the `meta` table as key-value pairs, including:
+- `pay_week_start_day` — 0 (Sun) through 6 (Sat), default 1 (Mon)
+- `pay_period_type` — `weekly`, `biweekly`, `semimonthly`, or `monthly`
+- `pay_period_anchor` — anchor date for biweekly periods
+
+### `PUT /api/settings` _(admin only)_
+
+Update settings. Body is a flat object of key-value pairs:
+```json
+{
+  "pay_week_start_day": "1",
+  "pay_period_type": "biweekly",
+  "pay_period_anchor": "2026-01-06"
+}
+```
+
+---
+
+## Tax Configuration
+
+### `GET /api/tax-config`
+
+List all tax/deduction items, ordered by `sort_order`.
+
+### `PUT /api/tax-config` _(admin only)_
+
+Replace all tax config items. Body is an array:
+```json
+[
+  {"key": "federal", "label": "Federal Income Tax", "rate": 0.22, "flat_amount": 0, "enabled": true, "sort_order": 0},
+  {"key": "state", "label": "State Income Tax", "rate": 0.05, "flat_amount": 0, "enabled": true, "sort_order": 1}
+]
+```
+
+---
+
+## Paycheck Estimate
+
+### `GET /api/paycheck-estimate`
+
+Returns the estimated paycheck for the current pay period.
+
+**Response:**
+```json
+{
+  "period": {
+    "type": "Weekly",
+    "start": "2026-03-09",
+    "end": "2026-03-15",
+    "total_days": 7,
+    "elapsed_days": 5,
+    "remaining_days": 2
+  },
+  "current": {
+    "wages": 600.00,
+    "tips": 400.00,
+    "cash_tips": 300.00,
+    "paycheck_tips": 100.00,
+    "gross": 1000.00,
+    "paycheck_gross": 700.00,
+    "hours": 40.0,
+    "shifts": 5
+  },
+  "previous": {
+    "gross": 950.00,
+    "hours": 38.0,
+    "shifts": 5
+  },
+  "taxes": [
+    {"key": "federal", "label": "Federal Income Tax", "rate": 0.22, "flat_amount": 0, "amount": 220.00}
+  ],
+  "total_tax": 350.00,
+  "net_pay": 350.00,
+  "projected_gross": 980.00,
+  "projected_net": 490.00,
+  "projected_cash_tips": 420.00
+}
+```
+
+Key fields:
+- `current.gross` — total earnings (wages + all tips)
+- `current.cash_tips` — tips from jobs configured as "cash" (already received nightly)
+- `current.paycheck_tips` — tips from jobs configured as "paycheck"
+- `current.paycheck_gross` — wages + paycheck tips only (what appears on your check)
+- `total_tax` — taxes on ALL earnings including cash tips
+- `net_pay` — paycheck gross minus total tax (your check amount)
+- `projected_cash_tips` — projected cash tips through end of period
 
 ---
 

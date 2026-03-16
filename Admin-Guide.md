@@ -63,13 +63,33 @@ Jobs represent employers or work locations. Any authenticated user can create jo
 
 ### Creating a Job
 
-1. In the **Log Shift** view, the job dropdown has an option to add a new job
-2. Fill in:
+1. In **Settings → Jobs**, fill in the Add Job form:
    - **Name** — the employer/location name (required)
    - **Default Rate** — auto-fills the hourly rate when this job is selected
    - **Color** — used for the job indicator dot in the history table
-   - **Overtime Threshold** — weekly hours before overtime kicks in (default: 40)
-   - **Overtime Multiplier** — pay multiplier for overtime hours (default: 1.5×)
+   - **Tips Paid As** — how tips are received for this job:
+     - **Cash (Nightly)** — tips are given in cash at the end of each shift (default)
+     - **On Paycheck** — tips are included in the paycheck
+2. Click **Add Job**
+
+When selecting a job on the Log Shift form, the hourly rate auto-fills from the job's default rate.
+
+### Editing a Job
+
+Click **Edit** on any job in the jobs list to open the Edit Job modal. All fields are editable:
+- Job Name, Default Rate, Color
+- OT Threshold — weekly hours before overtime kicks in (default: 40)
+- OT Multiplier — pay multiplier for overtime hours (default: 1.5×)
+- Tips Paid As — Cash (Nightly) or On Paycheck
+
+### Tip Payment Method
+
+The **Tips Paid As** setting controls how the paycheck estimator treats tips for shifts logged under this job:
+
+- **Cash (Nightly)** — tips are excluded from the paycheck gross (you already received them), but tip taxes are still applied since cash tips are reported income. This means your estimated paycheck will be lower because it covers taxes on money you already took home.
+- **On Paycheck** — tips are included in the paycheck gross alongside wages.
+
+This is configured per-job, so if you have multiple jobs with different tip policies, each is handled correctly.
 
 ### Archiving a Job
 
@@ -88,6 +108,35 @@ From the Dashboard, set a goal with:
 - **Target Amount** — the dollar amount you're aiming for
 
 Only one goal per period can be active at a time. Creating a new active goal for the same period automatically deactivates the previous one.
+
+---
+
+## Pay Period Configuration
+
+Configure your pay period type in **Settings → Pay Period**:
+
+- **Weekly** — resets every week on your configured start day
+- **Biweekly** — every two weeks from an anchor date
+- **Semimonthly** — 1st–15th and 16th–end of month
+- **Monthly** — full calendar month
+
+The pay week start day is also configurable (default: Monday).
+
+---
+
+## Tax & Deduction Rates
+
+Configure tax rates in **Settings → Tax & Deduction Rates**. Default items:
+
+- **Federal Income Tax** — 22%
+- **State Income Tax** — 5%
+- **Social Security** — 6.2%
+- **Medicare** — 1.45%
+- **Tip Tax (Self-Employment)** — 15.3%
+
+You can adjust rates, add custom deductions with flat amounts, enable/disable individual items, and reorder them. These rates are used by the Paycheck Estimate card on the Dashboard.
+
+> **Note:** These are rough estimates for budgeting purposes, not tax advice.
 
 ---
 
