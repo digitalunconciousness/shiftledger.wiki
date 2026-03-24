@@ -8,7 +8,7 @@ This page covers features available only to users with the **admin** role.
 
 ShiftLedger has two roles:
 
-- **Admin** — full access: manage users, edit/delete any shift, access all settings
+- **Admin** — full access: manage users, edit/delete any shift, access all settings, view audit log
 - **Regular** — can log/edit/delete their own shifts, view the shared dashboard, export data
 
 The first account created during [[Getting Started|first-run setup]] is always an admin.
@@ -38,6 +38,21 @@ curl -X PUT http://localhost:3000/api/users/<USER_ID> \
   -d '{"is_admin": true}'
 ```
 
+### Self-Registration
+
+If you want users to create their own accounts, they can use `POST /api/auth/signup` without admin involvement. This is primarily used by the mobile app. The first signup is granted admin status; all subsequent signups are regular users.
+
+### Resetting a User's Password
+
+Admins can reset any user's password without knowing the current one:
+
+```bash
+curl -X POST http://localhost:3000/api/users/<USER_ID>/reset-password \
+  -H "Content-Type: application/json" \
+  -H "Cookie: sl_session=<YOUR_SESSION>" \
+  -d '{"new_password": "newpassword"}'
+```
+
 ### Editing a User
 
 Admins can update any user's:
@@ -59,7 +74,7 @@ Admins can delete any user **except themselves** (self-deletion is blocked to pr
 
 ## Managing Jobs
 
-Jobs represent employers or work locations. Any authenticated user can create jobs, but they're shared across all users.
+Jobs represent employers or work locations. Any authenticated user can create jobs, but they're shared across all users (and household members).
 
 ### Creating a Job
 
@@ -94,6 +109,54 @@ This is configured per-job, so if you have multiple jobs with different tip poli
 ### Archiving a Job
 
 Deleting a job actually **archives** it (sets `archived = 1`). Archived jobs no longer appear in the job dropdown but historical shifts retain their job association.
+
+---
+
+## Managing Households
+
+Households allow multiple users to pool their data and see each other's shifts on a shared dashboard.
+
+### Creating a Household
+
+1. Go to **Settings → Households**
+2. Click **Create Household** and enter a name
+3. The new household is created and you are automatically added as an admin member
+4. An **invite code** (8-character alphanumeric) is generated — share this with users who should join
+
+### Inviting Members
+
+Two ways to add members:
+
+**By invite code** — share the code with the user; they enter it in Settings → Households → Join Household
+
+**By username invitation** — send a direct invitation from the household settings:
+1. Open the household's member list
+2. Enter the target user's username and click **Invite**
+3. The user will see a pending invitation in their Settings → Households panel
+4. They can accept or decline
+
+### Household Roles
+
+- **Admin** — can rename the household, invite/remove members, and delete the household
+- **Member** — can view combined data; cannot manage the household
+
+The household creator is automatically set as an admin. Admins can promote other members.
+
+### Removing Members
+
+A household admin can remove any member from the household. The removed user's data is no longer visible to the household, but their own shifts are unaffected.
+
+### Leaving a Household
+
+Any member can leave a household at any time. If the last admin leaves, the household is deleted automatically.
+
+### Data Visibility
+
+When users share a household:
+- The Dashboard shows combined shifts from all members
+- The History view can be filtered by individual user or shows all combined
+- Jobs and templates are shared across household members
+- Each user's shifts remain owned by that user — only data visibility is shared
 
 ---
 
@@ -175,13 +238,34 @@ The status line below the button shows the exact time the refresh ran and when t
 
 ---
 
+## Audit Log
+
+The audit log records sensitive operations across the application. View it at **Settings → Audit Log** (admin only).
+
+Logged events include:
+- User logins and logouts
+- Account creation (setup, register, signup)
+- Password changes and admin resets
+- User deletions
+- Household creation and membership changes
+
+Each entry records the **actor** (who performed the action), the **action type**, the **target** (affected user or resource ID), and a timestamp.
+
+To view via API:
+```bash
+curl http://localhost:3000/api/audit-log \
+  -H "Cookie: sl_session=<YOUR_SESSION>"
+```
+
+---
+
 ## Shift Ownership
 
 - Every shift is tagged with the `user_id` of who created it
 - Regular users can only edit/delete their own shifts
 - Admins can edit/delete **any** user's shifts
 - The History view shows a colored dot next to each shift indicating which user logged it
-- Dashboard and History both support a user filter dropdown to view one user's data or all combined
+- Dashboard and History both support a user filter dropdown to view one user's data or all combined (including household members)
 
 ---
 
@@ -193,3 +277,4 @@ The status line below the button shows the exact time the refresh ran and when t
 - Tokens are stored as SHA-256 hashes in the database (the raw token is never persisted)
 - Deleting a user invalidates all their sessions immediately
 - Logging out deletes the specific session from the database
+- Mobile clients use Bearer tokens and can rotate them via `POST /api/auth/refresh`

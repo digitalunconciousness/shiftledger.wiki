@@ -60,7 +60,9 @@ When you visit ShiftLedger for the first time (no users in the database), you'll
 3. Click **Create Admin Account**
 4. You'll be automatically logged in and redirected to the shift logging view
 
-This first account is always created with **admin** privileges. You can then create additional regular users from the Settings view.
+This first account is always created with **admin** privileges. You can then create additional users in two ways:
+- **Admin creates them** — via Settings → User Management in the web app
+- **Users self-register** — via the mobile app (which uses `POST /api/auth/signup`) or the API directly
 
 ## Verifying the Installation
 
@@ -79,6 +81,7 @@ journalctl -u shiftledger -f
 ## Next Steps
 
 - [[User Guide]] — Learn how to log shifts and use the dashboard
-- [[Admin Guide]] — Set up additional user accounts
+- [[Admin Guide]] — Set up additional user accounts and households
 - [[Configuration]] — Customize environment variables
 - [[Deployment Guide]] — Set up a reverse proxy for production use
+- [[Mobile App]] — Set up the React Native companion app

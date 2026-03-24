@@ -1,10 +1,18 @@
 # API Reference
 
-All API endpoints return JSON. Authenticated endpoints require a valid `sl_session` cookie. Unauthorized requests return `401`. Admin-only endpoints return `403` for non-admin users.
+All API endpoints return JSON. Authenticated endpoints require either:
+- A valid `sl_session` cookie (set automatically by the browser on login), **or**
+- An `Authorization: Bearer <token>` header (for mobile clients and API access)
+
+Unauthorized requests return `401`. Admin-only endpoints return `403` for non-admin users.
 
 ---
 
 ## Authentication
+
+### `GET /api/health`
+
+Public health check. Returns `{"status":"ok","db":"ok"}`. No authentication required.
 
 ### `GET /api/auth/status`
 
@@ -34,7 +42,7 @@ Create the first admin account. Only works when no users exist.
 - `password` — 4–200 chars (required)
 - `color` — hex color, optional (auto-assigned if omitted)
 
-**Response:** `200` with user object. Sets `sl_session` cookie.
+**Response:** `200` with user object and `token`. Sets `sl_session` cookie.
 
 **Errors:** `400` if setup already completed.
 
@@ -48,7 +56,7 @@ Create the first admin account. Only works when no users exist.
 }
 ```
 
-**Response:** `200` with user object. Sets `sl_session` cookie (30-day expiry).
+**Response:** `200` with user object and `token`. Sets `sl_session` cookie (30-day expiry).
 
 **Errors:** `401` invalid credentials.
 
@@ -58,21 +66,78 @@ Clears the session cookie and deletes the server-side session record.
 
 **Response:** `{"success": true}`
 
+### `POST /api/auth/signup`
+
+Self-registration endpoint. Allows users to create their own accounts without admin intervention. If no users exist, the first signup is granted admin.
+
+**Body:** Same as `/api/auth/setup`.
+
+**Response:** `200` with user object and `token`. Sets `sl_session` cookie.
+
+**Errors:** `409` if username already taken; `429` if rate limit exceeded.
+
 ### `POST /api/auth/register` _(admin only)_
 
-Create a new regular user. Same body format as `/api/auth/setup`.
+Create a new user as an admin. Same body format as `/api/auth/setup`.
 
 **Response:** `200` with new user object.
 
 **Errors:** `409` if username already taken. `403` if not admin.
 
+### `POST /api/auth/refresh`
+
+Rotate the current session token. Issues a new token and invalidates the old one. Used by mobile clients for token rotation.
+
+**Response:** `{"token": "<new_token>", "user": {...}}`
+
+**Errors:** `401` if the current session is invalid or expired.
+
+### `POST /api/auth/change-password`
+
+Change the authenticated user's own password.
+
+**Body:**
+```json
+{
+  "current_password": "old-secret",
+  "new_password": "new-secret"
+}
+```
+
+**Errors:** `401` if `current_password` is wrong; `400` if the new password was used recently (password history check).
+
 ---
 
-## Users
+## Users & Profile
 
-### `GET /api/users`
+### `GET /api/profile`
+
+Return the authenticated user's profile, including household memberships.
+
+**Response:** User object with an additional `households` array:
+```json
+{
+  "id": 1,
+  "username": "alice",
+  "display_name": "Alice",
+  "is_admin": true,
+  "color": "#f5a623",
+  "created_at": "...",
+  "households": [
+    { "id": 1, "name": "Family", "member_count": 3 }
+  ]
+}
+```
+
+### `GET /api/users` _(admin only)_
 
 List all users. Returns id, username, display_name, is_admin, color, created_at.
+
+### `GET /api/users/:id`
+
+Get a specific user. Admins can fetch any user; regular users can only fetch themselves.
+
+**Response:** User object with `households` array.
 
 ### `PUT /api/users/:id`
 
@@ -95,6 +160,131 @@ Update a user. Admins can update any user; regular users can only update themsel
 Permanently delete a user and all their sessions.
 
 **Errors:** `400` if trying to delete yourself.
+
+### `POST /api/users/:id/reset-password` _(admin only)_
+
+Reset another user's password without knowing the current one.
+
+**Body:**
+```json
+{ "new_password": "resetpassword" }
+```
+
+**Response:** `{"success": true}`
+
+### `GET /api/audit-log` _(admin only)_
+
+Retrieve the audit log for sensitive operations.
+
+**Response:** Array of audit log entries, newest first:
+```json
+[
+  {
+    "id": 42,
+    "user_id": 1,
+    "username": "admin",
+    "action": "change_password",
+    "target_id": 2,
+    "meta": "{}",
+    "created_at": "2026-03-24T04:00:00.000Z"
+  }
+]
+```
+
+Common `action` values: `login`, `logout`, `register`, `setup`, `change_password`, `reset_password`, `delete_user`, `create_household`, `leave_household`.
+
+---
+
+## Households
+
+Households allow multiple users to pool their data — combined shifts appear on the shared dashboard, and jobs/templates are visible across members.
+
+### `GET /api/households`
+
+List all households the authenticated user belongs to.
+
+**Response:** Array of household objects with `member_count`.
+
+### `GET /api/households/:id/members`
+
+List members of a household. The caller must be a member.
+
+**Response:** Array of `{ user_id, username, display_name, color, role, joined_at }`.
+
+### `POST /api/households`
+
+Create a new household. The creator is automatically added as an admin member and an `invite_code` is generated.
+
+**Body:**
+```json
+{ "name": "My Family" }
+```
+
+**Response:** Household object including `invite_code`.
+
+### `POST /api/households/join`
+
+Join a household using its invite code.
+
+**Body:**
+```json
+{ "invite_code": "ABC12345" }
+```
+
+**Errors:** `404` if code is invalid; `409` if already a member.
+
+### `PUT /api/households/:id`
+
+Update a household's name. The caller must be a household admin member.
+
+**Body:** `{ "name": "New Name" }`
+
+### `DELETE /api/households/:id`
+
+Delete a household. The caller must be a household admin member. Removes all memberships and invitations.
+
+### `DELETE /api/households/:id/leave`
+
+Leave a household. If the caller is the last admin, the household is deleted.
+
+### `DELETE /api/households/:id/members/:userId`
+
+Remove another member from a household. The caller must be a household admin.
+
+**Errors:** `403` if not a household admin.
+
+### `POST /api/households/:id/invite`
+
+Send an invitation to another user by username.
+
+**Body:**
+```json
+{ "username": "bob" }
+```
+
+**Errors:** `404` if username not found; `409` if already a member or invitation is pending.
+
+**Response:** Invitation object.
+
+### `GET /api/households/:id/invitations`
+
+List pending invitations sent for a specific household. The caller must be a household admin.
+
+### `GET /api/households/invitations/mine`
+
+List all pending invitations received by the authenticated user.
+
+**Response:** Array of `{ id, household_id, household_name, inviter_username, status, created_at }`.
+
+### `POST /api/households/invitations/:id/accept`
+
+Accept a pending invitation. Adds the user to the household.
+
+**Errors:** `404` if invitation not found or not addressed to the caller.
+
+### `POST /api/households/invitations/:id/decline`
+
+Decline a pending invitation.
 
 ---
 
@@ -136,7 +326,7 @@ List shifts. Soft-deleted shifts are excluded.
 **Query params:**
 - `from` — start date (`YYYY-MM-DD`)
 - `to` — end date (`YYYY-MM-DD`)
-- `user_id` — filter by user
+- `user_id` — filter by user (admin can pass any user_id; non-admins can only filter within their household)
 
 Returns shifts joined with user display name/color and job name/color. Ordered by date DESC.
 
@@ -158,7 +348,7 @@ Restore a soft-deleted shift (clears `deleted_at`).
 
 ### `GET /api/jobs`
 
-List all jobs, ordered by name ascending. Includes `tip_payment` field.
+List all jobs visible to the current user, ordered by name ascending. Includes `tip_payment` and `archived` fields.
 
 ### `POST /api/jobs`
 
@@ -197,7 +387,7 @@ Archive a job (sets `archived = 1`). Does not delete associated shifts.
 
 ### `GET /api/templates`
 
-List all templates with joined job name.
+List all templates visible to the current user, with joined job name.
 
 ### `POST /api/templates`
 
@@ -225,6 +415,12 @@ Permanently delete a template.
 ### `GET /api/goals`
 
 List all goals, newest first.
+
+### `GET /api/goals/history`
+
+Return historical goal performance — past periods with target and actual amounts.
+
+**Response:** Array of `{ period, period_type, target_amount, actual_amount, achieved }`.
 
 ### `POST /api/goals`
 
@@ -279,21 +475,21 @@ Update settings. Body is a flat object of key-value pairs:
 
 ### `GET /api/tax-config`
 
-List all tax/deduction items, ordered by `sort_order`.
+List all tax/deduction items for the current user, ordered by `sort_order`.
 
-### `PUT /api/tax-config/:id` _(admin only)_
+### `PUT /api/tax-config/:id`
 
 Update a single tax config item by ID.
 
 **Body:** `label`, `rate` (0–1 decimal), `flat_amount`, `enabled`.
 
-### `POST /api/tax-config` _(admin only)_
+### `POST /api/tax-config`
 
 Add a new tax/deduction item.
 
 **Body:** `key` (unique slug), `label`, `rate` (0–1), `flat_amount`.
 
-### `DELETE /api/tax-config/:id` _(admin only)_
+### `DELETE /api/tax-config/:id`
 
 Remove a tax/deduction item.
 
@@ -346,7 +542,7 @@ Apply a preset to `tax_config`, overwriting Federal, State, Social Security, and
 
 ### `POST /api/tax-profiles/refresh` _(admin only)_
 
-Force an immediate baseline rate refresh, bypassing the normal six-month schedule. Updates `tax_config` with rates from the current-year baseline table and resets the `next_auto_refresh` timestamp.
+Force an immediate baseline rate refresh, bypassing the normal six-month schedule.
 
 **Response:**
 ```json
@@ -359,7 +555,40 @@ Force an immediate baseline rate refresh, bypassing the normal six-month schedul
 }
 ```
 
-> The auto-refresh can be disabled by an admin setting the `tax_auto_refresh_enabled` meta key to `0` in the database.
+> The auto-refresh can be disabled by setting the `tax_auto_refresh_enabled` meta key to `0` in the database.
+
+---
+
+## Paychecks
+
+### `GET /api/paychecks`
+
+List recorded paychecks for the current user, newest first.
+
+**Response:** Array of paycheck objects with `period_start`, `period_end`, `gross_amount`, `net_amount`, `notes`.
+
+### `POST /api/paychecks`
+
+Record an actual paycheck.
+
+**Body:**
+```json
+{
+  "period_start": "2026-03-09",
+  "period_end": "2026-03-15",
+  "gross_amount": 700.00,
+  "net_amount": 560.00,
+  "notes": "Spring break week"
+}
+```
+
+### `DELETE /api/paychecks/:id`
+
+Delete a paycheck record.
+
+### `POST /api/paychecks/:id/apply-rates` _(admin only)_
+
+Recalculate stored net amounts for a paycheck using the current tax config rates.
 
 ---
 
